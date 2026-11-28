@@ -19,6 +19,7 @@
       <button class="tab-btn active" data-tab="browse">Movies &amp; Shows</button>
       <button class="tab-btn" data-tab="bookings">My Bookings</button>
       <button class="tab-btn" data-tab="verify">Verify Digital Pass</button>
+      <button class="tab-btn" data-tab="gateway">API Gateway &amp; Rate Limiter</button>
     </nav>
     <div class="auth-bar" id="authBar">
       <button class="btn btn-outline" id="openAuthBtn">Sign In / Sign Up</button>
@@ -132,6 +133,45 @@
         <div id="verifyResult" class="verify-result hidden"></div>
       </div>
     </section>
+
+    <!-- API GATEWAY & RATE LIMITER TAB -->
+    <section id="tab-gateway" class="tab-panel">
+      <div class="verify-card" style="max-width: 850px; text-align: left; margin: 0 auto;">
+        <h2>Spring Cloud API Gateway — Edge Rate Limiting</h2>
+        <p class="muted">
+          All client traffic routes through <strong>cinepass-api-gateway (Port 8080)</strong>. An enterprise in-memory
+          <strong>Token Bucket Rate Limiting Filter</strong> protects backend microservices against DDoS attacks and brute-force traffic spikes.
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1.5rem 0;">
+          <div style="background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+            <div class="muted" style="font-size: 0.85rem;">Status</div>
+            <strong style="color: #34d399; font-size: 1.1rem;">ACTIVE (Token Bucket)</strong>
+          </div>
+          <div style="background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+            <div class="muted" style="font-size: 0.85rem;">Burst Capacity</div>
+            <strong style="color: #60a5fa; font-size: 1.1rem;">15 Requests / Client</strong>
+          </div>
+          <div style="background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+            <div class="muted" style="font-size: 0.85rem;">Refill Rate</div>
+            <strong style="color: #a78bfa; font-size: 1.1rem;">3.0 Tokens / Sec</strong>
+          </div>
+          <div style="background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+            <div class="muted" style="font-size: 0.85rem;">Throttling Action</div>
+            <strong style="color: #f87171; font-size: 1.1rem;">HTTP 429 Too Many</strong>
+          </div>
+        </div>
+
+        <div style="margin-top: 1.5rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+          <button class="btn btn-primary" id="testRateLimiterBtn">
+            Simulate Traffic Spike (Burst 20 Rapid Requests)
+          </button>
+          <span class="muted" style="font-size: 0.85rem;">Tests API Gateway throttling in real-time</span>
+        </div>
+
+        <div id="rateLimitTerminal" class="verify-result hidden" style="margin-top: 1.5rem; max-height: 280px; overflow-y: auto; font-family: monospace; font-size: 0.85rem; line-height: 1.6; background: #0b0f19; border: 1px solid #1f293d; padding: 1rem; border-radius: 8px;"></div>
+      </div>
+    </section>
   </main>
 
   <!-- AUTH MODAL -->
@@ -141,6 +181,7 @@
         <h3 id="authTitle">Sign In to CinePass</h3>
         <button class="close-x" id="closeAuthBtn">&times;</button>
       </div>
+      <p class="muted" style="font-size: 0.85rem; margin: -0.5rem 0 1rem 0;">You can register and sign in with <strong>any email &amp; password</strong>, or use the 1-click Demo Account below.</p>
       <form id="authForm">
         <div id="nameGroup" class="form-group hidden">
           <label>Full Name</label>

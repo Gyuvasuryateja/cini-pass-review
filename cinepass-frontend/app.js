@@ -317,13 +317,67 @@ function mockApiHandler(path, options = {}) {
   }
 
   // 9. Auth Signin / Signup
-  if (path === '/users/signin' || path === '/users/signup') {
+  if (path === '/users/signup') {
     const body = JSON.parse(options.body || '{}');
+    const email = (body.email || '').trim().toLowerCase();
+    const users = JSON.parse(localStorage.getItem('cinepass_registered_users') || '[]');
+    if (users.find(u => u.email === email)) {
+      throw new Error(`Email already registered: ${email}`);
+    }
+    const newUser = { id: users.length + 2, email, name: body.name || email.split('@')[0], password: body.password, role: email.includes('admin') ? 'ADMIN' : 'CUSTOMER' };
+    users.push(newUser);
+    localStorage.setItem('cinepass_registered_users', JSON.stringify(users));
+    return { message: "User registered successfully", userId: newUser.id, email: newUser.email };
+  }
+
+  if (path === '/users/signin') {
+    const body = JSON.parse(options.body || '{}');
+    const email = (body.email || '').trim().toLowerCase();
+    const users = JSON.parse(localStorage.getItem('cinepass_registered_users') || '[]');
+    const found = users.find(u => u.email === email);
+
+    const role = (found?.role) || (email.includes('admin') ? 'ADMIN' : 'CUSTOMER');
+    const userId = (found?.id) || Math.floor(Math.random() * 1000) + 10;
+    const name = (found?.name) || email.split('@')[0];
+
     return {
-      userId: 1,
-      email: body.email || 'demo@cinepass.com',
-      role: body.email?.includes('admin') ? 'ADMIN' : 'CUSTOMER',
+      userId,
+      email: email || 'demo@cinepass.com',
+      name,
+      role,
       token: 'jwt-token-' + Math.random().toString(36).substring(2)
+    };
+  }
+
+  // 10. Rate Limiter Status & Test Endpoints
+  if (path === '/gateway/rate-limit/status') {
+    return {
+      service: "CINEPASS-API-GATEWAY",
+      status: "UP",
+      rateLimiter: {
+        enabled: true,
+        capacity: 15,
+        refillRatePerSecond: 3.0,
+        activeClientBuckets: 1
+      },
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  if (path === '/gateway/rate-limit/test') {
+    const burstCount = parseInt(sessionStorage.getItem('rate_limit_counter') || '0', 10) + 1;
+    sessionStorage.setItem('rate_limit_counter', burstCount.toString());
+    if (burstCount > 15) {
+      const err = new Error("Rate limit of 15 requests exceeded. HTTP 429 Too Many Requests.");
+      err.status = 429;
+      throw err;
+    }
+    return {
+      status: "ALLOWED",
+      message: "Request successfully processed through API Gateway rate limiter.",
+      remaining: Math.max(0, 15 - burstCount),
+      limit: 15,
+      timestamp: new Date().toISOString()
     };
   }
 
@@ -579,6 +633,37 @@ document.getElementById('verifyPassBtn').onclick = async () => {
     showToast(err.message);
   }
 };
+
+const testRateLimiterBtn = document.getElementById('testRateLimiterBtn');
+if (testRateLimiterBtn) {
+  testRateLimiterBtn.onclick = async () => {
+    const terminal = document.getElementById('rateLimitTerminal');
+    terminal.classList.remove('hidden');
+    terminal.innerHTML = '<span style="color:#60a5fa">[INFO] Firing burst simulation: 20 rapid requests to cinepass-api-gateway...</span><br>';
+    
+    sessionStorage.removeItem('rate_limit_counter');
+    let allowed = 0;
+    let throttled = 0;
+
+    for (let i = 1; i <= 20; i++) {
+      try {
+        const res = await apiFetch('/gateway/rate-limit/test', {
+          headers: { 'X-Client-Id': 'browser-demo-client' }
+        });
+        allowed++;
+        const rem = res.remaining !== undefined ? res.remaining : Math.max(0, 15 - i);
+        terminal.innerHTML += `<span style="color:#34d399">REQ #${String(i).padStart(2, '0')}: [HTTP 200 OK] Token granted • Remaining in bucket: ${rem}</span><br>`;
+      } catch (err) {
+        throttled++;
+        terminal.innerHTML += `<span style="color:#f87171">REQ #${String(i).padStart(2, '0')}: [HTTP 429 TOO MANY REQUESTS] Rate limit exceeded! Throttled by API Gateway</span><br>`;
+      }
+      terminal.scrollTop = terminal.scrollHeight;
+      await new Promise(r => setTimeout(r, 60));
+    }
+
+    terminal.innerHTML += `<br><strong style="color:#facc15">[GATEWAY AUDIT] Total: 20 | Passed: ${allowed} | Throttled (429): ${throttled} • Gateway Protected Backend!</strong>`;
+  };
+}
 
 // Navigation & Modals
 document.querySelectorAll('.tab-btn').forEach(btn => {

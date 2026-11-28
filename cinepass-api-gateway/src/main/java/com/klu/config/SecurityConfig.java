@@ -52,6 +52,7 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .authorizeExchange(exchanges -> exchanges
                 .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .pathMatchers("/gateway/**").permitAll()
                 .pathMatchers("/users/signup", "/users/signin").permitAll()
                 .pathMatchers(HttpMethod.GET,
                     "/movies/**",
