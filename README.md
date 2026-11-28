@@ -76,6 +76,9 @@
 - Optimistic locking on seats to prevent double-booking
 
 ### 4. Cloud Deployment & Infrastructure (10/10)
+- **Live AWS Deployment URL (ALB)**: `http://cinepass-alb-1707794852.us-east-1.elb.amazonaws.com`
+- **Amazon RDS Endpoint**: `cinepass-db.cjkisu6g4k1o.us-east-1.rds.amazonaws.com:5432`
+- **Amazon ECS Cluster**: `cinepass-cluster` (AWS Region: `us-east-1`)
 - **Docker**: Dockerfile for every service + frontend (Nginx)
 - **Docker Compose**: Full-stack orchestration with PostgreSQL, health checks
 - **Terraform IaC**: Complete AWS infrastructure (VPC, Subnets, RDS, ECS Fargate, ECR, ALB)
