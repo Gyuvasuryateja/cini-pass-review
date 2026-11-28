@@ -1,0 +1,7 @@
+# terraform.tfvars.example
+# Copy this to terraform.tfvars and fill in your values.
+
+aws_region  = "ap-south-1"
+db_username = "postgres"
+db_password = "CHANGE_ME_STRONG_PASSWORD"
+jwt_secret  = "CinePassSecretKeyForJwtAuthentication2026Secure"

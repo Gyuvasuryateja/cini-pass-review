@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CinePass — Microservices Movie Booking &amp; Digital Pass</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">CP</span>
+      <div>
+        <h1>CinePass</h1>
+        <p>Cloud-Native Microservices Cinema Booking &amp; Digital QR Pass</p>
+      </div>
+    </div>
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-tab="browse">Movies &amp; Shows</button>
+      <button class="tab-btn" data-tab="bookings">My Bookings</button>
+      <button class="tab-btn" data-tab="verify">Verify Digital Pass</button>
+    </nav>
+    <div class="auth-bar" id="authBar">
+      <button class="btn btn-outline" id="openAuthBtn">Sign In / Sign Up</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- BROWSE TAB -->
+    <section id="tab-browse" class="tab-panel active">
+      <div class="filters">
+        <input type="text" id="searchTitle" placeholder="Search movie title..." />
+        <select id="searchGenre">
+          <option value="">All Genres</option>
+          <option value="Sci-Fi">Sci-Fi</option>
+          <option value="Action">Action</option>
+          <option value="Comedy">Comedy</option>
+          <option value="Drama">Drama</option>
+        </select>
+        <select id="searchLanguage">
+          <option value="">All Languages</option>
+          <option value="English">English</option>
+          <option value="Telugu">Telugu</option>
+          <option value="Hindi">Hindi</option>
+        </select>
+        <button class="btn btn-primary" id="searchBtn">Filter</button>
+      </div>
+
+      <div id="movieGrid" class="movie-grid"></div>
+
+      <div id="bookingWorkspace" class="booking-workspace hidden">
+        <div class="workspace-header">
+          <div>
+            <h2 id="selectedMovieTitle">Select Show &amp; Seat</h2>
+            <p id="selectedMovieMeta" class="muted"></p>
+          </div>
+          <button class="btn btn-outline" id="closeWorkspaceBtn">Back to Movies</button>
+        </div>
+
+        <div class="shows-strip" id="showsStrip"></div>
+
+        <div id="seatCheckoutLayout" class="seat-checkout-layout hidden">
+          <div class="seat-map-card">
+            <div class="screen-bar">ALL EYES THIS WAY — SCREEN</div>
+            <div class="tier-legend">
+              <span><i class="dot silver"></i> Row A-B: Silver (1.0x)</span>
+              <span><i class="dot gold"></i> Row C-D: Gold (1.25x)</span>
+              <span><i class="dot vip"></i> Row E: VIP Recliner (1.5x)</span>
+              <span><i class="dot booked"></i> Booked</span>
+            </div>
+            <div id="seatGrid" class="seat-grid"></div>
+          </div>
+
+          <aside class="checkout-card">
+            <h3>Smart Checkout &amp; Digital Pass</h3>
+            <div class="summary-row"><span>Show</span><strong id="sumShow">-</strong></div>
+            <div class="summary-row"><span>Selected Seat</span><strong id="sumSeat">None</strong></div>
+            <div class="summary-row"><span>Seat Tier</span><strong id="sumTier">-</strong></div>
+
+            <div class="promo-box">
+              <label for="promoInput">Promo Code (FIRST50, WEEKEND20, CINEVIP)</label>
+              <div class="promo-row">
+                <input type="text" id="promoInput" placeholder="Enter promo code" />
+                <button class="btn btn-outline" id="applyPromoBtn">Apply</button>
+              </div>
+            </div>
+
+            <div class="quote-breakdown" id="quoteBreakdown">
+              <div class="summary-row"><span>Base Price</span><span id="qBase">-</span></div>
+              <div class="summary-row"><span>Tier Adjusted</span><span id="qTier">-</span></div>
+              <div class="summary-row"><span>Discount</span><span id="qDiscount">-</span></div>
+              <div class="summary-row total"><span>Total Payable</span><strong id="qTotal">-</strong></div>
+            </div>
+
+            <div class="promo-box">
+              <label for="paymentMethod">Payment Method</label>
+              <select id="paymentMethod">
+                <option value="UPI">UPI Instant Pay</option>
+                <option value="CARD">Credit / Debit Card</option>
+                <option value="WALLET">CinePass Wallet</option>
+              </select>
+            </div>
+
+            <button class="btn btn-primary full-width" id="confirmBookingBtn" disabled>
+              Pay &amp; Generate Digital CinePass
+            </button>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- MY BOOKINGS TAB -->
+    <section id="tab-bookings" class="tab-panel">
+      <div class="section-head">
+        <h2>My Bookings &amp; Digital CinePasses</h2>
+        <button class="btn btn-outline" id="refreshBookingsBtn">Refresh</button>
+      </div>
+      <div id="bookingsList" class="bookings-list"></div>
+    </section>
+
+    <!-- VERIFY PASS TAB -->
+    <section id="tab-verify" class="tab-panel">
+      <div class="verify-card">
+        <h2>Theatre Gate — Digital CinePass Verifier</h2>
+        <p class="muted">Enter or paste a CinePass Code (e.g. CP-1-E5-...) to verify authenticity and booking status.</p>
+        <div class="promo-row">
+          <input type="text" id="verifyPassInput" placeholder="Enter CinePass Code..." />
+          <button class="btn btn-primary" id="verifyPassBtn">Verify Pass</button>
+        </div>
+        <div id="verifyResult" class="verify-result hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AUTH MODAL -->
+  <div id="authModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="authTitle">Sign In to CinePass</h3>
+        <button class="close-x" id="closeAuthBtn">&times;</button>
+      </div>
+      <form id="authForm">
+        <div id="nameGroup" class="form-group hidden">
+          <label>Full Name</label>
+          <input type="text" id="authName" placeholder="Your name" />
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="authEmail" required placeholder="demo@cinepass.com" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="authPassword" required placeholder="Min 6 characters" />
+        </div>
+        <button type="submit" class="btn btn-primary full-width" id="authSubmitBtn">Sign In</button>
+      </form>
+      <div class="auth-actions">
+        <button class="btn btn-outline full-width" id="fillDemoBtn">Fill Demo User (demo@cinepass.com)</button>
+        <p class="switch-auth">
+          <span id="authSwitchText">New to CinePass?</span>
+          <a href="#" id="toggleAuthMode">Create Account</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIGITAL PASS MODAL -->
+  <div id="passModal" class="modal hidden">
+    <div class="modal-card pass-card">
+      <div class="modal-head">
+        <h3>Digital CinePass Issued</h3>
+        <button class="close-x" id="closePassBtn">&times;</button>
+      </div>
+      <div id="passDetails" class="pass-details"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

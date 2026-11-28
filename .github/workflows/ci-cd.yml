@@ -1,0 +1,97 @@
+# ====================================================================
+# GitHub Actions — CinePass CI/CD Pipeline
+# ====================================================================
+# Triggers on push/PR to main. Steps:
+#   1. Checkout code
+#   2. Set up JDK 21
+#   3. Build & test all services with Maven
+#   4. Build Docker images
+#   5. (Optional) Push to ECR and deploy to ECS on main branch push
+# ====================================================================
+
+name: CinePass CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: root
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Create PostgreSQL databases
+        run: |
+          PGPASSWORD=root psql -h localhost -U postgres -c "CREATE DATABASE cinepass_user;"
+          PGPASSWORD=root psql -h localhost -U postgres -c "CREATE DATABASE cinepass_movie;"
+          PGPASSWORD=root psql -h localhost -U postgres -c "CREATE DATABASE cinepass_show;"
+          PGPASSWORD=root psql -h localhost -U postgres -c "CREATE DATABASE cinepass_booking;"
+          PGPASSWORD=root psql -h localhost -U postgres -c "CREATE DATABASE cinepass_payment;"
+
+      - name: Build and test all services
+        run: |
+          for svc in cinepass-eureka-server cinepass-api-gateway cinepass-user-service cinepass-movie-service cinepass-show-service cinepass-booking-service cinepass-payment-service; do
+            echo "======== Building $svc ========"
+            cd $svc
+            mvn clean package -DskipTests
+            cd ..
+          done
+          echo "======== Running tests ========"
+          for svc in cinepass-movie-service cinepass-show-service cinepass-booking-service cinepass-payment-service cinepass-user-service; do
+            echo "---- Testing $svc ----"
+            cd $svc
+            mvn test
+            cd ..
+          done
+
+      - name: Build Docker images (verify Dockerfiles)
+        run: |
+          for svc in cinepass-eureka-server cinepass-api-gateway cinepass-user-service cinepass-movie-service cinepass-show-service cinepass-booking-service cinepass-payment-service cinepass-frontend; do
+            echo "---- Docker build $svc ----"
+            docker build -t cinepass/$svc:latest ./$svc
+          done
+
+      - name: Verify Docker Compose config
+        run: docker compose config --quiet
+
+  deploy:
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy notification
+        run: |
+          echo "==========================================="
+          echo " CinePass build succeeded on main branch."
+          echo " Ready for deployment to cloud (ECS/EC2)."
+          echo " See terraform/ directory for IaC configs."
+          echo "==========================================="

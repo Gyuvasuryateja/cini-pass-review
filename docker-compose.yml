@@ -1,0 +1,166 @@
+# ====================================================================
+# CinePass — Docker Compose (Full Stack)
+# ====================================================================
+# Usage:
+#   1. Build all JARs first:  mvn -pl '!cinepass-frontend' clean package -DskipTests
+#   2. Start everything:      docker compose up --build -d
+#   3. Open the UI:           http://localhost
+#   4. Swagger docs:          http://localhost:8080/swagger-ui.html
+#   5. Eureka dashboard:      http://localhost:8761
+# ====================================================================
+
+services:
+
+  # ── PostgreSQL ──────────────────────────────────────────────────────
+  postgres:
+    image: postgres:17-alpine
+    container_name: cinepass-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Eureka Service Registry ─────────────────────────────────────────
+  eureka-server:
+    build: ./cinepass-eureka-server
+    container_name: cinepass-eureka
+    ports:
+      - "8761:8761"
+    environment:
+      PORT: 8761
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── User Service ────────────────────────────────────────────────────
+  user-service:
+    build: ./cinepass-user-service
+    container_name: cinepass-user
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cinepass_user
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      JWT_SECRET: CinePassSecretKeyForJwtAuthentication2026Secure
+      CINEPASS_GATEWAY_URL: http://localhost:8080
+    ports:
+      - "8084:8084"
+
+  # ── Movie Service ───────────────────────────────────────────────────
+  movie-service:
+    build: ./cinepass-movie-service
+    container_name: cinepass-movie
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cinepass_movie
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      CINEPASS_GATEWAY_URL: http://localhost:8080
+    ports:
+      - "8081:8081"
+
+  # ── Show Service ────────────────────────────────────────────────────
+  show-service:
+    build: ./cinepass-show-service
+    container_name: cinepass-show
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cinepass_show
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      CINEPASS_GATEWAY_URL: http://localhost:8080
+    ports:
+      - "8082:8082"
+
+  # ── Booking Service ─────────────────────────────────────────────────
+  booking-service:
+    build: ./cinepass-booking-service
+    container_name: cinepass-booking
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cinepass_booking
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      CINEPASS_GATEWAY_URL: http://localhost:8080
+    ports:
+      - "8083:8083"
+
+  # ── Payment & Digital Pass Service ──────────────────────────────────
+  payment-service:
+    build: ./cinepass-payment-service
+    container_name: cinepass-payment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      PORT: 8085
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cinepass_payment
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: root
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      CINEPASS_GATEWAY_URL: http://localhost:8080
+    ports:
+      - "8085:8085"
+
+  # ── API Gateway ─────────────────────────────────────────────────────
+  api-gateway:
+    build: ./cinepass-api-gateway
+    container_name: cinepass-gateway
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      JWT_SECRET: CinePassSecretKeyForJwtAuthentication2026Secure
+    ports:
+      - "8080:8080"
+
+  # ── Frontend (Nginx) ────────────────────────────────────────────────
+  frontend:
+    build: ./cinepass-frontend
+    container_name: cinepass-frontend
+    depends_on:
+      - api-gateway
+    ports:
+      - "80:80"
+
+volumes:
+  postgres_data:

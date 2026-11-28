@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.klu</groupId>
+    <artifactId>cinepass-parent</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <name>CinePass Microservices Platform</name>
+    <description>End-to-end Cinema Ticket Booking &amp; Digital Pass Microservices Platform</description>
+
+    <modules>
+        <module>cinepass-eureka-server</module>
+        <module>cinepass-api-gateway</module>
+        <module>cinepass-user-service</module>
+        <module>cinepass-movie-service</module>
+        <module>cinepass-show-service</module>
+        <module>cinepass-booking-service</module>
+        <module>cinepass-payment-service</module>
+    </modules>
+</project>

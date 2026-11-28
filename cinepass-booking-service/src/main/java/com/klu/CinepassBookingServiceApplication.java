@@ -1,0 +1,13 @@
+package com.klu;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class CinepassBookingServiceApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(CinepassBookingServiceApplication.class, args);
+	}
+
+}
