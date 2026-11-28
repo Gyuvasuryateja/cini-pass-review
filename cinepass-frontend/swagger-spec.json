@@ -1,0 +1,583 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "CinePass — Microservices Cloud API Documentation",
+    "version": "1.0.0",
+    "description": "Production OpenAPI 3.0 Specification for CinePass Cloud-Native Cinema Booking, Digital Cryptographic Ticketing, and Edge Rate Limiting Architecture."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Active Host (Cloud ALB / Local)"
+    },
+    {
+      "url": "http://cinepass-alb-1707794852.us-east-1.elb.amazonaws.com",
+      "description": "AWS Production Application Load Balancer"
+    },
+    {
+      "url": "http://localhost:8080",
+      "description": "Local API Gateway (Port 8080)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Payment & Digital Pass Service (New Feature)",
+      "description": "Dynamic seat tier multipliers, promo discounts, SHA-256 cryptographic pass issuance, and gate authentication"
+    },
+    {
+      "name": "API Gateway & Rate Limiter",
+      "description": "Edge routing, DDoS defense, in-memory Token Bucket throttling (HTTP 429), and telemetry"
+    },
+    {
+      "name": "Movie Service",
+      "description": "Film catalog management, metadata, and multi-criteria search"
+    },
+    {
+      "name": "Show & Seat Service",
+      "description": "Auditorium schedules, screen configurations, and 50-seat real-time layout"
+    },
+    {
+      "name": "Booking Service",
+      "description": "Ticket checkout, optimistic seat locking, and booking cancellations"
+    },
+    {
+      "name": "User & Auth Service",
+      "description": "User registration, BCrypt password hashing, and HMAC-SHA256 JWT tokens"
+    }
+  ],
+  "paths": {
+    "/payments/quote": {
+      "post": {
+        "tags": ["Payment & Digital Pass Service (New Feature)"],
+        "summary": "Calculate dynamic price quote with seat tier multiplier and promo code",
+        "description": "Applies seat multipliers (Silver 1.0x, Gold 1.25x, VIP Recliner 1.5x) and validates promo codes (FIRST50, WEEKEND20, CINEVIP).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              },
+              "example": {
+                "basePrice": 320,
+                "seatNumber": "E5",
+                "promoCode": "WEEKEND20"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dynamic pricing calculation successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResponse"
+                },
+                "example": {
+                  "basePrice": 320.0,
+                  "seatNumber": "E5",
+                  "seatTier": "VIP_RECLINER",
+                  "tierMultiplier": 1.5,
+                  "tierAdjustedPrice": 480.0,
+                  "promoCode": "WEEKEND20",
+                  "discountAmount": 96.0,
+                  "finalAmount": 384.0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/process": {
+      "post": {
+        "tags": ["Payment & Digital Pass Service (New Feature)"],
+        "summary": "Process payment transaction and issue signed Digital CinePass",
+        "description": "Settles transaction via UPI/Card/Wallet, hashes ticket attributes into a SHA-256 digital stamp, and issues gate pass code.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentProcessRequest"
+              },
+              "example": {
+                "bookingId": 501,
+                "userId": 1,
+                "amount": 384.0,
+                "paymentMethod": "UPI",
+                "movieTitle": "Interstellar",
+                "screen": "Laser IMAX 3D (Screen 1)",
+                "seatNumber": "E5"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment approved and CinePass issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentProcessResponse"
+                },
+                "example": {
+                  "transactionId": "TXN-884392B",
+                  "passCode": "CP-11-E5-8F2B1A",
+                  "status": "COMPLETED",
+                  "amount": 384.0,
+                  "paymentMethod": "UPI",
+                  "qrPayload": "CINEPASS::CP-11-E5-8F2B1A::HASH-SHA256-GENUINE",
+                  "issuedAt": "2026-11-28T21:20:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/passes/verify/{passCode}": {
+      "get": {
+        "tags": ["Payment & Digital Pass Service (New Feature)"],
+        "summary": "Verify authenticity of a Digital CinePass at the cinema gate",
+        "description": "Security scanner endpoint that authenticates the pass code, checks booking validity, and prevents admission with cancelled/refunded tickets.",
+        "parameters": [
+          {
+            "name": "passCode",
+            "in": "path",
+            "required": true,
+            "description": "Unique pass code (e.g. CP-11-E5-8F2B1A)",
+            "schema": {
+              "type": "string",
+              "example": "CP-11-E5-8F2B1A"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gate verification verdict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassVerifyResponse"
+                },
+                "example": {
+                  "valid": true,
+                  "status": "VALID",
+                  "passCode": "CP-11-E5-8F2B1A",
+                  "movieTitle": "Interstellar",
+                  "screen": "Laser IMAX 3D (Screen 1)",
+                  "seatNumber": "E5",
+                  "seatTier": "VIP_RECLINER",
+                  "finalAmount": 384.0,
+                  "qrPayload": "CINEPASS::CP-11-E5-8F2B1A::HASH-SHA256::VERIFIED_GENUINE"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/promos": {
+      "get": {
+        "tags": ["Payment & Digital Pass Service (New Feature)"],
+        "summary": "List all active promotional discount codes",
+        "responses": {
+          "200": {
+            "description": "Active promo discount catalog",
+            "content": {
+              "application/json": {
+                "example": [
+                  { "code": "FIRST50", "type": "FLAT", "value": 50, "description": "Flat ₹50 off on first booking" },
+                  { "code": "WEEKEND20", "type": "PERCENTAGE", "value": 20, "description": "20% off on all weekend shows" },
+                  { "code": "CINEVIP", "type": "PERCENTAGE", "value": 15, "description": "15% VIP seat concession" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gateway/rate-limit/status": {
+      "get": {
+        "tags": ["API Gateway & Rate Limiter"],
+        "summary": "Retrieve active rate limiter status and capacity metrics",
+        "description": "Returns current Token Bucket configuration, bucket sizes, and health of the Edge API Gateway filter.",
+        "responses": {
+          "200": {
+            "description": "Gateway rate limiter metrics",
+            "content": {
+              "application/json": {
+                "example": {
+                  "service": "CINEPASS-API-GATEWAY",
+                  "status": "UP",
+                  "rateLimiter": {
+                    "enabled": true,
+                    "capacity": 15,
+                    "refillRatePerSecond": 3.0,
+                    "activeClientBuckets": 4
+                  },
+                  "timestamp": "2026-11-28T21:20:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gateway/rate-limit/test": {
+      "get": {
+        "tags": ["API Gateway & Rate Limiter"],
+        "summary": "Rate-limited endpoint demonstrating HTTP 429 throttling",
+        "description": "Allows 15 rapid burst requests per client. Exceeding the quota triggers HTTP 429 Too Many Requests with Retry-After header.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "description": "Client identifier for testing token buckets",
+            "schema": { "type": "string", "example": "swagger-tester" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request allowed (token consumed)",
+            "headers": {
+              "X-RateLimit-Limit": { "schema": { "type": "integer", "example": 15 } },
+              "X-RateLimit-Remaining": { "schema": { "type": "integer", "example": 14 } },
+              "X-RateLimit-Replenish-Rate": { "schema": { "type": "number", "example": 3.0 } }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "ALLOWED",
+                  "message": "Request successfully processed through API Gateway rate limiter."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit quota exhausted",
+            "headers": {
+              "Retry-After": { "schema": { "type": "integer", "example": 1 } },
+              "X-RateLimit-Remaining": { "schema": { "type": "integer", "example": 0 } }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 429,
+                  "error": "Too Many Requests",
+                  "message": "Rate limit of 15 requests exceeded. Please slow down and retry in a few seconds."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movies": {
+      "get": {
+        "tags": ["Movie Service"],
+        "summary": "Get all featured movies in the cinema catalog",
+        "responses": {
+          "200": {
+            "description": "List of available films",
+            "content": {
+              "application/json": {
+                "example": [
+                  { "id": 1, "title": "Interstellar", "genre": "Sci-Fi", "language": "English", "duration": 169, "rating": "UA 13+" },
+                  { "id": 2, "title": "Avatar: The Way of Water", "genre": "Sci-Fi", "language": "English", "duration": 192, "rating": "UA 16+" },
+                  { "id": 3, "title": "Dune: Part Two", "genre": "Sci-Fi", "language": "English", "duration": 166, "rating": "UA 13+" },
+                  { "id": 4, "title": "Leo", "genre": "Action", "language": "Tamil", "duration": 164, "rating": "A" },
+                  { "id": 5, "title": "Oppenheimer", "genre": "Drama", "language": "English", "duration": 180, "rating": "A" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movies/search": {
+      "get": {
+        "tags": ["Movie Service"],
+        "summary": "Search movies by title, genre, and language",
+        "parameters": [
+          { "name": "title", "in": "query", "schema": { "type": "string" }, "description": "Title keyword" },
+          { "name": "genre", "in": "query", "schema": { "type": "string" }, "description": "Sci-Fi, Action, Drama" },
+          { "name": "language", "in": "query", "schema": { "type": "string" }, "description": "English, Hindi, Telugu, Tamil" }
+        ],
+        "responses": {
+          "200": { "description": "Filtered movie list" }
+        }
+      }
+    },
+    "/shows/movie/{movieId}": {
+      "get": {
+        "tags": ["Show & Seat Service"],
+        "summary": "Get scheduled shows and screens for a specific movie",
+        "parameters": [
+          { "name": "movieId", "in": "path", "required": true, "schema": { "type": "integer", "example": 1 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Showtimes list",
+            "content": {
+              "application/json": {
+                "example": [
+                  { "id": 11, "movieId": 1, "screen": "Laser IMAX 3D (Screen 1)", "showDate": "2026-11-29", "showTime": "10:30 AM", "ticketPrice": 320 },
+                  { "id": 12, "movieId": 1, "screen": "Dolby Atmos 4K (Screen 2)", "showDate": "2026-11-29", "showTime": "02:45 PM", "ticketPrice": 260 }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shows/{showId}/seats": {
+      "get": {
+        "tags": ["Show & Seat Service"],
+        "summary": "Get real-time 50-seat grid layout and availability status",
+        "parameters": [
+          { "name": "showId", "in": "path", "required": true, "schema": { "type": "integer", "example": 11 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seat layout (Row A-E, 10 columns)",
+            "content": {
+              "application/json": {
+                "example": [
+                  { "seatNumber": "A1", "tier": "SILVER", "status": "AVAILABLE" },
+                  { "seatNumber": "C4", "tier": "GOLD", "status": "BOOKED" },
+                  { "seatNumber": "E5", "tier": "VIP_RECLINER", "status": "AVAILABLE" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings": {
+      "post": {
+        "tags": ["Booking Service"],
+        "summary": "Create a new cinema booking with seat reservation",
+        "description": "Requires JWT authentication in production. Acquires seat lock to prevent double booking.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BookingCreateRequest" },
+              "example": {
+                "userId": 1,
+                "showId": 11,
+                "seatNumber": "E5",
+                "paymentMethod": "UPI"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booking successfully created",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": 501,
+                  "userId": 1,
+                  "showId": 11,
+                  "movieTitle": "Interstellar",
+                  "screen": "Laser IMAX 3D (Screen 1)",
+                  "seatNumber": "E5",
+                  "finalAmount": 384.0,
+                  "status": "CONFIRMED",
+                  "passCode": "CP-11-E5-8F2B1A"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/{id}/cancel": {
+      "put": {
+        "tags": ["Booking Service"],
+        "summary": "Cancel booking, release seat, and trigger refund",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "example": 501 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking cancelled and refund initiated",
+            "content": {
+              "application/json": {
+                "example": {
+                  "bookingId": 501,
+                  "status": "CANCELLED",
+                  "message": "Booking cancelled. Refund credited and digital pass revoked."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/signup": {
+      "post": {
+        "tags": ["User & Auth Service"],
+        "summary": "Register a new user account with BCrypt password hashing",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "example": "Teja" },
+                  "email": { "type": "string", "example": "teja@cinepass.com" },
+                  "password": { "type": "string", "example": "SecurePass@123" }
+                },
+                "required": ["email", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created successfully",
+            "content": {
+              "application/json": {
+                "example": {
+                  "userId": 2,
+                  "name": "Teja",
+                  "email": "teja@cinepass.com",
+                  "role": "CUSTOMER"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/signin": {
+      "post": {
+        "tags": ["User & Auth Service"],
+        "summary": "Authenticate user credentials and issue signed JWT bearer token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string", "example": "demo@cinepass.com" },
+                  "password": { "type": "string", "example": "Demo@123" }
+                },
+                "required": ["email", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authentication successful",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthTokenResponse" },
+                "example": {
+                  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                  "tokenType": "Bearer",
+                  "userId": 1,
+                  "email": "demo@cinepass.com",
+                  "role": "CUSTOMER"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "QuoteRequest": {
+        "type": "object",
+        "properties": {
+          "basePrice": { "type": "number", "example": 320.0 },
+          "seatNumber": { "type": "string", "example": "E5" },
+          "promoCode": { "type": "string", "example": "WEEKEND20" }
+        },
+        "required": ["basePrice", "seatNumber"]
+      },
+      "QuoteResponse": {
+        "type": "object",
+        "properties": {
+          "basePrice": { "type": "number" },
+          "seatNumber": { "type": "string" },
+          "seatTier": { "type": "string" },
+          "tierMultiplier": { "type": "number" },
+          "tierAdjustedPrice": { "type": "number" },
+          "promoCode": { "type": "string", "nullable": true },
+          "discountAmount": { "type": "number" },
+          "finalAmount": { "type": "number" }
+        }
+      },
+      "PaymentProcessRequest": {
+        "type": "object",
+        "properties": {
+          "bookingId": { "type": "integer" },
+          "userId": { "type": "integer" },
+          "amount": { "type": "number" },
+          "paymentMethod": { "type": "string", "enum": ["UPI", "CARD", "WALLET"] },
+          "movieTitle": { "type": "string" },
+          "screen": { "type": "string" },
+          "seatNumber": { "type": "string" }
+        }
+      },
+      "PaymentProcessResponse": {
+        "type": "object",
+        "properties": {
+          "transactionId": { "type": "string" },
+          "passCode": { "type": "string" },
+          "status": { "type": "string" },
+          "amount": { "type": "number" },
+          "paymentMethod": { "type": "string" },
+          "qrPayload": { "type": "string" },
+          "issuedAt": { "type": "string" }
+        }
+      },
+      "PassVerifyResponse": {
+        "type": "object",
+        "properties": {
+          "valid": { "type": "boolean" },
+          "status": { "type": "string" },
+          "passCode": { "type": "string" },
+          "movieTitle": { "type": "string" },
+          "screen": { "type": "string" },
+          "seatNumber": { "type": "string" },
+          "seatTier": { "type": "string" },
+          "finalAmount": { "type": "number" },
+          "qrPayload": { "type": "string" }
+        }
+      },
+      "BookingCreateRequest": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "integer" },
+          "showId": { "type": "integer" },
+          "seatNumber": { "type": "string" },
+          "paymentMethod": { "type": "string" }
+        }
+      },
+      "AuthTokenResponse": {
+        "type": "object",
+        "properties": {
+          "token": { "type": "string" },
+          "tokenType": { "type": "string" },
+          "userId": { "type": "integer" },
+          "email": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      }
+    }
+  }
+}

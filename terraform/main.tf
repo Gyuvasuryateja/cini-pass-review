@@ -308,11 +308,35 @@ resource "aws_instance" "web" {
               systemctl start nginx
 
               git clone https://github.com/Gyuvasuryateja/cini-pass-review.git /tmp/repo
-              cp /tmp/repo/cinepass-frontend/index.html /usr/share/nginx/html/index.html
-              cp /tmp/repo/cinepass-frontend/styles.css /usr/share/nginx/html/styles.css
-              cp /tmp/repo/cinepass-frontend/app.js /usr/share/nginx/html/app.js
+              cp -r /tmp/repo/cinepass-frontend/* /usr/share/nginx/html/
 
-              chmod 644 /usr/share/nginx/html/*
+              cat << 'NGINX_CONF' > /etc/nginx/conf.d/cinepass.conf
+              server {
+                  listen 80 default_server;
+                  server_name _;
+                  root /usr/share/nginx/html;
+                  index index.html;
+
+                  location / {
+                      try_files $uri $uri/ /index.html;
+                  }
+
+                  location /swagger {
+                      try_files /swagger.html =404;
+                  }
+
+                  location /swagger-ui {
+                      try_files /swagger.html =404;
+                  }
+
+                  location = /swagger-ui.html {
+                      try_files /swagger.html =404;
+                  }
+              }
+              NGINX_CONF
+              rm -f /etc/nginx/conf.d/default.conf
+
+              chmod -R 755 /usr/share/nginx/html
               systemctl restart nginx
               EOF
 
