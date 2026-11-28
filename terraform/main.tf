@@ -276,6 +276,57 @@ resource "aws_lb_listener" "http" {
   }
 }
 
+# ── EC2 Web Server for Live Frontend Demo ─────────────────────────────
+
+data "aws_ami" "amazon_linux" {
+  most_recent = true
+  owners      = ["amazon"]
+
+  filter {
+    name   = "name"
+    values = ["al2023-ami-2023.*-x86_64"]
+  }
+
+  filter {
+    name   = "state"
+    values = ["available"]
+  }
+}
+
+resource "aws_instance" "web" {
+  ami                         = data.aws_ami.amazon_linux.id
+  instance_type               = "t3.micro"
+  subnet_id                   = aws_subnet.public_a.id
+  vpc_security_group_ids      = [aws_security_group.ecs_sg.id]
+  associate_public_ip_address = true
+
+  user_data = <<-EOF
+              #!/bin/bash
+              dnf update -y
+              dnf install -y nginx git
+              systemctl enable nginx
+              systemctl start nginx
+
+              git clone https://github.com/Gyuvasuryateja/cini-pass-review.git /tmp/repo
+              cp /tmp/repo/cinepass-frontend/index.html /usr/share/nginx/html/index.html
+              cp /tmp/repo/cinepass-frontend/styles.css /usr/share/nginx/html/styles.css
+              cp /tmp/repo/cinepass-frontend/app.js /usr/share/nginx/html/app.js
+
+              chmod 644 /usr/share/nginx/html/*
+              systemctl restart nginx
+              EOF
+
+  tags = {
+    Name = "${var.project_name}-web-server"
+  }
+}
+
+resource "aws_lb_target_group_attachment" "frontend" {
+  target_group_arn = aws_lb_target_group.frontend.arn
+  target_id        = aws_instance.web.private_ip
+  port             = 80
+}
+
 # ── Outputs ───────────────────────────────────────────────────────────
 
 output "alb_dns_name" {
