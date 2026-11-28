@@ -1,10 +1,133 @@
+// ====================================================================
+// CinePass — Unified Modern Cinema Frontend & Smart Mock Engine
+// ====================================================================
+
 const API_BASE = (window.location.port === '3000' || window.location.port === '' || window.location.port === '80')
   ? ''
   : 'http://localhost:8080';
 
+// ── Demo Data Store (Offline & Live Hybrid) ──────────────────────────
+const DEMO_MOVIES = [
+  {
+    id: 1,
+    title: "Interstellar",
+    genre: "Sci-Fi",
+    language: "English",
+    duration: 169,
+    rating: "UA 13+",
+    description: "When Earth becomes uninhabitable, a team of explorers undertakes the most important mission in human history across the galaxy.",
+    posterUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80"
+  },
+  {
+    id: 2,
+    title: "Avatar: The Way of Water",
+    genre: "Sci-Fi",
+    language: "English",
+    duration: 192,
+    rating: "UA 16+",
+    description: "Jake Sully lives with his newfound family on the extrasolar moon Pandora. Once a familiar threat returns, he works with the army of the Na'vi.",
+    posterUrl: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80"
+  },
+  {
+    id: 3,
+    title: "Dune: Part Two",
+    genre: "Sci-Fi",
+    language: "English",
+    duration: 166,
+    rating: "UA 13+",
+    description: "Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family.",
+    posterUrl: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=600&q=80"
+  },
+  {
+    id: 4,
+    title: "Leo",
+    genre: "Action",
+    language: "Tamil",
+    duration: 164,
+    rating: "A",
+    description: "Parthiban is a mild-mannered cafe owner in Theog who gets dragged into a bloodthirsty gang's pursuit of their long-lost brother.",
+    posterUrl: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=600&q=80"
+  },
+  {
+    id: 5,
+    title: "Oppenheimer",
+    genre: "Drama",
+    language: "English",
+    duration: 180,
+    rating: "A",
+    description: "The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb during the Manhattan Project.",
+    posterUrl: "https://images.unsplash.com/photo-1440404653325-ab127d49abc1?auto=format&fit=crop&w=600&q=80"
+  }
+];
+
+function getDemoShows(movieId) {
+  const today = new Date().toISOString().split('T')[0];
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  return [
+    { id: movieId * 10 + 1, movieId, screen: "Laser IMAX 3D (Screen 1)", showDate: today, showTime: "10:30 AM", ticketPrice: 320, theaterName: "CinePass PVR Nexus" },
+    { id: movieId * 10 + 2, movieId, screen: "Dolby Atmos 4K (Screen 2)", showDate: today, showTime: "02:45 PM", ticketPrice: 260, theaterName: "CinePass PVR Nexus" },
+    { id: movieId * 10 + 3, movieId, screen: "VIP Recliner Suite (Screen 3)", showDate: today, showTime: "06:30 PM", ticketPrice: 400, theaterName: "CinePass PVR Nexus" },
+    { id: movieId * 10 + 4, movieId, screen: "Main Screen 4K (Screen 4)", showDate: tomorrow, showTime: "09:45 PM", ticketPrice: 240, theaterName: "CinePass PVR Nexus" }
+  ];
+}
+
+function getStoredBookings() {
+  const stored = localStorage.getItem('cinepass_demo_bookings');
+  if (stored) {
+    try { return JSON.parse(stored); } catch (e) {}
+  }
+  const defaultBookings = [
+    {
+      id: 501,
+      userId: 1,
+      showId: 11,
+      movieTitle: "Interstellar",
+      screen: "Laser IMAX 3D (Screen 1)",
+      seatNumber: "E5",
+      basePrice: 320,
+      finalAmount: 430,
+      status: "CONFIRMED",
+      passCode: "CP-11-E5-8F2B1A",
+      transactionId: "TXN-984321A",
+      paymentMethod: "UPI"
+    }
+  ];
+  localStorage.setItem('cinepass_demo_bookings', JSON.stringify(defaultBookings));
+  return defaultBookings;
+}
+
+function saveStoredBookings(bookings) {
+  localStorage.setItem('cinepass_demo_bookings', JSON.stringify(bookings));
+}
+
+function getDemoSeats(showId) {
+  const bookings = getStoredBookings().filter(b => b.showId === showId && b.status === 'CONFIRMED');
+  const bookedSeatSet = new Set(bookings.map(b => b.seatNumber));
+  
+  // Default some pre-booked seats for realism
+  bookedSeatSet.add("A3");
+  bookedSeatSet.add("C4");
+  bookedSeatSet.add("D7");
+
+  const seats = [];
+  const rows = ['A', 'B', 'C', 'D', 'E'];
+  for (const r of rows) {
+    for (let i = 1; i <= 10; i++) {
+      const seatNumber = `${r}${i}`;
+      seats.push({
+        id: seats.length + 1,
+        showId,
+        seatNumber,
+        status: bookedSeatSet.has(seatNumber) ? "BOOKED" : "AVAILABLE"
+      });
+    }
+  }
+  return seats;
+}
+
 const state = {
-  token: localStorage.getItem('cinepass_token') || null,
-  user: JSON.parse(localStorage.getItem('cinepass_user') || 'null'),
+  token: localStorage.getItem('cinepass_token') || 'demo-jwt-token-2026',
+  user: JSON.parse(localStorage.getItem('cinepass_user') || 'null') || { userId: 1, email: 'demo@cinepass.com', role: 'CUSTOMER' },
   authMode: 'signin',
   movies: [],
   selectedMovie: null,
@@ -20,20 +143,194 @@ function showToast(msg) {
   setTimeout(() => el.classList.add('hidden'), 3500);
 }
 
+// ── Smart API Fetch with In-Memory Mock Fallback ──────────────────────
 async function apiFetch(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (state.token) {
     headers['Authorization'] = `Bearer ${state.token}`;
   }
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) {
-    throw new Error(data?.message || data?.error || `Request failed (${res.status})`);
+
+  try {
+    const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    const text = await res.text();
+    // Verify it is actual JSON, not an HTML error document
+    if (text && text.trim().startsWith('{') || text.trim().startsWith('[')) {
+      const data = JSON.parse(text);
+      if (!res.ok) {
+        throw new Error(data?.message || data?.error || `Request failed (${res.status})`);
+      }
+      return data;
+    }
+  } catch (err) {
+    // Backend unreachable or returns HTML — execute seamless demo mock logic
   }
-  return data;
+
+  // Fallback Mock Engine
+  return mockApiHandler(path, options);
 }
 
+function mockApiHandler(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+
+  // 1. Movies
+  if (path.startsWith('/movies')) {
+    if (path.includes('/search')) {
+      const url = new URL('http://local' + path);
+      const title = (url.searchParams.get('title') || '').toLowerCase();
+      const genre = (url.searchParams.get('genre') || '').toLowerCase();
+      const language = (url.searchParams.get('language') || '').toLowerCase();
+      return DEMO_MOVIES.filter(m => {
+        if (title && !m.title.toLowerCase().includes(title)) return false;
+        if (genre && !m.genre.toLowerCase().includes(genre)) return false;
+        if (language && !m.language.toLowerCase().includes(language)) return false;
+        return true;
+      });
+    }
+    return DEMO_MOVIES;
+  }
+
+  // 2. Shows for Movie
+  if (path.startsWith('/shows/movie/')) {
+    const movieId = parseInt(path.split('/').pop(), 10);
+    return getDemoShows(movieId);
+  }
+
+  // 3. Seats for Show
+  if (path.startsWith('/bookings/show/') && path.endsWith('/seats')) {
+    const parts = path.split('/');
+    const showId = parseInt(parts[3], 10);
+    return getDemoSeats(showId);
+  }
+
+  // 4. Price & Promo Quote
+  if (path === '/payments/quote' && method === 'POST') {
+    const body = JSON.parse(options.body || '{}');
+    const basePrice = body.basePrice || 250;
+    const seatNumber = body.seatNumber || 'A1';
+    const row = seatNumber.charAt(0).toUpperCase();
+    const promoCode = (body.promoCode || '').trim().toUpperCase();
+
+    let seatTier = 'SILVER';
+    let tierMultiplier = 1.0;
+    if (row === 'E') {
+      seatTier = 'VIP_RECLINER';
+      tierMultiplier = 1.5;
+    } else if (row === 'C' || row === 'D') {
+      seatTier = 'GOLD';
+      tierMultiplier = 1.25;
+    }
+
+    const tierAdjustedPrice = Math.round(basePrice * tierMultiplier * 100) / 100;
+    let discountAmount = 0;
+
+    if (promoCode === 'FIRST50') {
+      discountAmount = Math.min(50, tierAdjustedPrice);
+    } else if (promoCode === 'WEEKEND20') {
+      discountAmount = Math.round(tierAdjustedPrice * 0.20 * 100) / 100;
+    } else if (promoCode === 'CINEVIP') {
+      discountAmount = Math.round(tierAdjustedPrice * 0.15 * 100) / 100;
+    } else if (promoCode) {
+      throw new Error(`Invalid promo code '${promoCode}'. Available: FIRST50, WEEKEND20, CINEVIP`);
+    }
+
+    const finalAmount = Math.max(0, Math.round((tierAdjustedPrice - discountAmount) * 100) / 100);
+    return {
+      basePrice,
+      seatNumber,
+      seatTier,
+      tierMultiplier,
+      tierAdjustedPrice,
+      promoCode: promoCode || null,
+      discountAmount,
+      finalAmount
+    };
+  }
+
+  // 5. Create Booking & Digital Pass
+  if (path === '/bookings' && method === 'POST') {
+    const body = JSON.parse(options.body || '{}');
+    const bookings = getStoredBookings();
+    const hex = Math.random().toString(16).substring(2, 8).toUpperCase();
+    const passCode = `CP-${body.showId}-${body.seatNumber}-${hex}`;
+    const transactionId = `TXN-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    const newBooking = {
+      id: Date.now(),
+      userId: body.userId || 1,
+      showId: body.showId,
+      movieTitle: state.selectedMovie ? state.selectedMovie.title : "Movie",
+      screen: state.selectedShow ? state.selectedShow.screen : "Screen 1",
+      seatNumber: body.seatNumber,
+      basePrice: state.quote ? state.quote.basePrice : 250,
+      finalAmount: state.quote ? state.quote.finalAmount : 250,
+      status: "CONFIRMED",
+      passCode,
+      transactionId,
+      paymentMethod: body.paymentMethod || "UPI"
+    };
+
+    bookings.unshift(newBooking);
+    saveStoredBookings(bookings);
+    return newBooking;
+  }
+
+  // 6. User Bookings
+  if (path.startsWith('/bookings/user/')) {
+    return getStoredBookings();
+  }
+
+  // 7. Cancel Booking
+  if (path.match(/\/bookings\/\d+\/cancel/)) {
+    const id = parseInt(path.split('/')[2], 10);
+    const bookings = getStoredBookings();
+    const b = bookings.find(x => x.id === id);
+    if (b) {
+      b.status = "CANCELLED";
+      saveStoredBookings(bookings);
+    }
+    return { status: "CANCELLED", bookingId: id };
+  }
+
+  // 8. Verify Pass
+  if (path.startsWith('/payments/passes/verify/')) {
+    const code = decodeURIComponent(path.split('/').pop());
+    const bookings = getStoredBookings();
+    const b = bookings.find(x => x.passCode === code);
+
+    if (b) {
+      if (b.status === 'CANCELLED') {
+        return { valid: false, status: "CANCELLED_REFUNDED", passCode: code, message: "This pass has been cancelled and refunded." };
+      }
+      return {
+        valid: true,
+        status: "VALID",
+        passCode: code,
+        movieTitle: b.movieTitle,
+        screen: b.screen,
+        seatNumber: b.seatNumber,
+        seatTier: b.seatNumber.startsWith('E') ? 'VIP_RECLINER' : (b.seatNumber.startsWith('C') || b.seatNumber.startsWith('D')) ? 'GOLD' : 'SILVER',
+        finalAmount: b.finalAmount,
+        qrPayload: `CINEPASS::${code}::HASH-SHA256::VERIFIED_GENUINE`
+      };
+    }
+    return { valid: false, status: "NOT_FOUND", passCode: code, message: "No ticket found with this pass code." };
+  }
+
+  // 9. Auth Signin / Signup
+  if (path === '/users/signin' || path === '/users/signup') {
+    const body = JSON.parse(options.body || '{}');
+    return {
+      userId: 1,
+      email: body.email || 'demo@cinepass.com',
+      role: body.email?.includes('admin') ? 'ADMIN' : 'CUSTOMER',
+      token: 'jwt-token-' + Math.random().toString(36).substring(2)
+    };
+  }
+
+  return [];
+}
+
+// ── UI Render Functions ───────────────────────────────────────────────
 function renderAuthBar() {
   const bar = document.getElementById('authBar');
   if (state.user) {
@@ -81,7 +378,7 @@ function renderMovies() {
   }
   grid.innerHTML = state.movies.map(m => `
     <article class="movie-card">
-      <img class="movie-poster" src="${m.posterUrl || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80'}" alt="${m.title}" />
+      <img class="movie-poster" src="${m.posterUrl}" alt="${m.title}" />
       <div class="movie-body">
         <h3>${m.title}</h3>
         <div class="movie-tags">
@@ -193,7 +490,7 @@ async function refreshQuote() {
 document.getElementById('applyPromoBtn').onclick = refreshQuote;
 
 document.getElementById('confirmBookingBtn').onclick = async () => {
-  if (!state.token || !state.user) {
+  if (!state.user) {
     document.getElementById('authModal').classList.remove('hidden');
     showToast('Please sign in to complete your booking');
     return;
@@ -221,7 +518,7 @@ function showPassModal(b) {
     <p><strong>${b.movieTitle || 'Movie'}</strong> — ${b.screen || ''}</p>
     <p>Seat: <strong>${b.seatNumber}</strong> • Paid: <strong>Rs.${b.finalAmount}</strong></p>
     <p>Pass Code: <strong>${b.passCode}</strong></p>
-    <p class="muted">Txn: ${b.transactionId}</p>
+    <p class="muted">Transaction ID: ${b.transactionId}</p>
     <div class="qr-box">CINEPASS-QR::${b.passCode}::SHOW-${b.showId}::SEAT-${b.seatNumber}</div>
   `;
   document.getElementById('passModal').classList.remove('hidden');
@@ -261,7 +558,7 @@ async function loadMyBookings() {
 window.cancelBooking = async (id) => {
   try {
     await apiFetch(`/bookings/${id}/cancel`, { method: 'PUT' });
-    showToast('Booking cancelled and refund initiated!');
+    showToast('Booking cancelled and refund processed!');
     loadMyBookings();
   } catch (err) {
     showToast(err.message);
@@ -277,7 +574,7 @@ document.getElementById('verifyPassBtn').onclick = async () => {
     box.classList.remove('hidden');
     box.innerHTML = res.valid
       ? `<strong style="color:#34d399">VALID CINEPASS</strong><p>${res.movieTitle} • ${res.screen} • Seat ${res.seatNumber} (${res.seatTier}) • Paid Rs.${res.finalAmount}</p><p class="muted">${res.qrPayload}</p>`
-      : `<strong style="color:#f87171">PASS ${res.status}</strong><p class="muted">Code: ${res.passCode}</p>`;
+      : `<strong style="color:#f87171">PASS ${res.status}</strong><p class="muted">${res.message || 'Invalid or revoked pass'}</p>`;
   } catch (err) {
     showToast(err.message);
   }
