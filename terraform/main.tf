@@ -299,6 +299,7 @@ resource "aws_instance" "web" {
   subnet_id                   = aws_subnet.public_a.id
   vpc_security_group_ids      = [aws_security_group.ecs_sg.id]
   associate_public_ip_address = true
+  user_data_replace_on_change = true
 
   user_data = <<-EOF
               #!/bin/bash
@@ -307,37 +308,18 @@ resource "aws_instance" "web" {
               systemctl enable nginx
               systemctl start nginx
 
+              rm -rf /tmp/repo
               git clone https://github.com/Gyuvasuryateja/cini-pass-review.git /tmp/repo
-              cp -r /tmp/repo/cinepass-frontend/* /usr/share/nginx/html/
+              cp -rf /tmp/repo/cinepass-frontend/* /usr/share/nginx/html/
 
-              cat << 'NGINX_CONF' > /etc/nginx/conf.d/cinepass.conf
-              server {
-                  listen 80 default_server;
-                  server_name _;
-                  root /usr/share/nginx/html;
-                  index index.html;
+              mkdir -p /usr/share/nginx/html/swagger
+              cp /tmp/repo/cinepass-frontend/swagger.html /usr/share/nginx/html/swagger/index.html
 
-                  location / {
-                      try_files $uri $uri/ /index.html;
-                  }
-
-                  location /swagger {
-                      try_files /swagger.html =404;
-                  }
-
-                  location /swagger-ui {
-                      try_files /swagger.html =404;
-                  }
-
-                  location = /swagger-ui.html {
-                      try_files /swagger.html =404;
-                  }
-              }
-              NGINX_CONF
-              rm -f /etc/nginx/conf.d/default.conf
+              mkdir -p /usr/share/nginx/html/swagger-ui
+              cp /tmp/repo/cinepass-frontend/swagger.html /usr/share/nginx/html/swagger-ui/index.html
 
               chmod -R 755 /usr/share/nginx/html
-              systemctl restart nginx
+              systemctl reload nginx || systemctl restart nginx
               EOF
 
   tags = {
